@@ -119,7 +119,7 @@ async function sendReservationNoticeMail({
   }
 }
 
-async function sendReservationNoticeLine({
+function buildReservationNoticeLineText({
   reservationId,
   customerName,
   menu,
@@ -138,23 +138,7 @@ async function sendReservationNoticeLine({
   memo: string;
   durationMinutes: number;
 }) {
-  console.log("予約LINE通知処理開始");
-
-  const lineAccessToken = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-  const adminUserId = process.env.LINE_ADMIN_USER_ID;
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "";
-
-  console.log("LINE_CHANNEL_ACCESS_TOKEN exists:", !!lineAccessToken);
-  console.log("LINE_ADMIN_USER_ID exists:", !!adminUserId);
-  console.log("NEXT_PUBLIC_BASE_URL exists:", !!baseUrl);
-
-  if (!lineAccessToken || !adminUserId) {
-    console.log(
-      "予約LINE通知はスキップされました: LINE_CHANNEL_ACCESS_TOKEN または LINE_ADMIN_USER_ID が未設定です"
-    );
-    return;
-  }
-
   const calendarUrl = baseUrl
     ? `${baseUrl.replace(/\/$/, "")}/reservations/calendar`
     : "";
@@ -162,7 +146,7 @@ async function sendReservationNoticeLine({
     ? `${baseUrl.replace(/\/$/, "")}/reservations/edit/${reservationId}`
     : "";
 
-  const text = [
+  return [
     "💅 新しい予約希望が入りました",
     "",
     `お客様名：${customerName}`,
@@ -181,6 +165,23 @@ async function sendReservationNoticeLine({
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+async function sendReservationNoticeLine(text: string) {
+  console.log("予約LINE通知処理開始");
+
+  const lineAccessToken = process.env.LINE_CHANNEL_ACCESS_TOKEN;
+  const adminUserId = process.env.LINE_ADMIN_USER_ID;
+
+  console.log("LINE_CHANNEL_ACCESS_TOKEN exists:", !!lineAccessToken);
+  console.log("LINE_ADMIN_USER_ID exists:", !!adminUserId);
+
+  if (!lineAccessToken || !adminUserId) {
+    console.log(
+      "予約LINE通知はスキップされました: LINE_CHANNEL_ACCESS_TOKEN または LINE_ADMIN_USER_ID が未設定です"
+    );
+    return;
+  }
 
   console.log("LINE push送信前");
 
@@ -355,7 +356,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const adminNotice = sendReservationNoticeLine({
+      const text = buildReservationNoticeLineText({
         reservationId: String(data.id),
         customerName,
         menu,
@@ -365,7 +366,12 @@ export async function POST(request: NextRequest) {
         memo,
         durationMinutes,
       });
-      await Promise.all([adminNotice, sendReservationRequestStaffLineNotice()]);
+      await Promise.all([
+        sendReservationNoticeLine(text).catch((error) => {
+          console.error("管理者への予約LINE通知処理エラー:", error);
+        }),
+        sendReservationRequestStaffLineNotice(process.env, fetch, text),
+      ]);
     } catch (lineError) {
       console.error("予約LINE通知処理エラー:", lineError);
     }
