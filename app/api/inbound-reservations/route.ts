@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendReservationRequestStaffLineNotice } from "@/lib/server/reservationRequestLineNotice";
 import { supabase } from "@/lib/supabase";
 
 type StaffRow = {
@@ -314,6 +315,7 @@ export async function POST(request: Request) {
     }
 
     await Promise.allSettled([
+      sendReservationRequestStaffLineNotice(),
       sendAdminMail({ customerName, customerEmail, menu, guestCount, startIso, endIso, memo, durationMinutes }),
       sendCustomerConfirmationMail({ customerName, customerEmail, menu, guestCount, startIso, endIso, durationMinutes }),
       sendInboundReservationLine({ customerName, customerEmail, menu, guestCount, startIso, endIso, memo, durationMinutes }),

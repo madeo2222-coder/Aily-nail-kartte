@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendReservationRequestStaffLineNotice } from "@/lib/server/reservationRequestLineNotice";
 import {
   getCustomerReservationAvailability,
   isValidCustomerBookingDate,
@@ -354,7 +355,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      await sendReservationNoticeLine({
+      const adminNotice = sendReservationNoticeLine({
         reservationId: String(data.id),
         customerName,
         menu,
@@ -364,6 +365,7 @@ export async function POST(request: NextRequest) {
         memo,
         durationMinutes,
       });
+      await Promise.all([adminNotice, sendReservationRequestStaffLineNotice()]);
     } catch (lineError) {
       console.error("予約LINE通知処理エラー:", lineError);
     }
